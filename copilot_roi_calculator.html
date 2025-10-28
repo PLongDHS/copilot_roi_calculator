@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Copilot Strategic Impact Dashboard v2.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-primary: #004AAD;
+            --color-secondary: #009FFD;
+            --color-accent: #FDBB2D;
+            --color-dark: #2A2A72;
+            --color-text: #333;
+            --color-success: #28a745;
+            --color-fiscal: #4CAF50;
+            --color-workforce: #2196F3;
+            --color-patient: #FF9800;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f7fa;
+            color: var(--color-text);
+        }
+        h1, h2, h3 {
+            font-weight: 700;
+            color: var(--color-dark);
+        }
+        .card {
+            background-color: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+        }
+        .kpi-value {
+            font-size: 2.25rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 5px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--color-primary);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: var(--color-primary);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        .tooltip {
+            position: relative;
+            display: inline-block;
+            cursor: help;
+        }
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 200px;
+            background-color: #2d3748;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 8px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -100px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 0.875rem;
+        }
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+        .scenario-btn {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: 2px solid #e2e8f0;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .scenario-btn.active {
+            background: var(--color-primary);
+            color: white;
+            border-color: var(--color-primary);
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-white shadow-sm p-6">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl md:text-4xl font-bold">Copilot Strategic Impact Dashboard</h1>
+                    <p class="text-lg text-gray-600 mt-2">Model resource reallocation and ROI for your department</p>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="exportData()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                        📊 Export Data
+                    </button>
+                    <button onclick="resetToDefaults()" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors">
+                        🔄 Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-8">
+
+        <section id="config" class="card mb-8">
+            <h2 class="text-2xl border-b border-gray-200 pb-2 mb-4">Global Configuration</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                    <label for="hourlyCost" class="block text-sm font-medium text-gray-700">
+                        Avg. Employee Cost (per Hour)
+                        <span class="tooltip">
+                            <span style="cursor: help;">ℹ️</span>
+                            <span class="tooltiptext">Loaded cost including benefits and overhead</span>
+                        </span>
+                    </label>
+                    <div class="mt-1 relative rounded-md shadow-sm">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <span class="text-gray-500 sm:text-sm">$</span>
+                        </div>
+                        <input type="number" id="hourlyCost" class="focus:ring-blue-500 focus:border-blue-500 block w-full pl-7 pr-12 sm:text-sm border-gray-300 rounded-md" value="60" step="1">
+                    </div>
+                </div>
+                <div>
+                    <label for="pilotSize" class="block text-sm font-medium text-gray-700">
+                        Pilot Cohort Size
+                        <span class="tooltip">
+                            <span style="cursor: help;">ℹ️</span>
+                            <span class="tooltiptext">Number of employees in your analysis</span>
+                        </span>
+                    </label>
+                    <input type="number" id="pilotSize" class="mt-1 focus:ring-blue-500 focus:border-blue-500 block w-full sm:text-sm border-gray-300 rounded-md" value="76" step="1">
+                </div>
+                <div>
+                    <label for="adoptionRate" class="block text-sm font-medium text-gray-700">
+                        Expected Adoption Rate
+                        <span class="tooltip">
+                            <span style="cursor: help;">ℹ️</span>
+                            <span class="tooltiptext">% of staff who will actively use Copilot</span>
+                        </span>
+                    </label>
+                    <div class="flex items-center gap-3 mt-1">
+                        <input type="range" id="adoptionRate" min="10" max="100" value="100" step="5" class="flex-1">
+                        <span id="adoptionValue" class="text-lg font-bold text-blue-600 min-w-[50px]">100%</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 pt-6 border-t border-gray-200">
+                <label class="block text-sm font-medium text-gray-700 mb-3">Scenario Presets</label>
+                <div class="flex gap-3 flex-wrap">
+                    <button class="scenario-btn active" onclick="applyScenario('realistic')">✨ Realistic</button>
+                    <button class="scenario-btn" onclick="applyScenario('conservative')">📉 Conservative</button>
+                    <button class="scenario-btn" onclick="applyScenario('optimistic')">🚀 Optimistic</button>
+                    <button class="scenario-btn" onclick="applyScenario('custom')">⚙️ Custom</button>
+                </div>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <section id="calculator" class="lg:col-span-2 space-y-6">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-2xl">Use Cases</h2>
+                    <p class="text-sm text-gray-600">Based on 76 pilot participant data entries</p>
+                </div>
+                
+            </section>
+            
+            <aside class="lg:col-span-1 lg:sticky lg:top-8 self-start space-y-6">
+                
+                <!-- Key Impact Metrics -->
+                <div class="card">
+                    <h2 class="text-xl text-center mb-4">💡 Impact Summary</h2>
+                    
+                    <div class="bg-gradient-to-r from-blue-50 to-blue-100 p-4 rounded-lg mb-4">
+                        <div class="text-sm font-medium text-gray-600 mb-1">Hours Reallocated per Month</div>
+                        <div class="text-3xl font-bold" style="color: var(--color-primary);" id="reallocation-hours">0.0</div>
+                        <div class="text-xs text-gray-500 mt-1">From low-value tasks → strategic work</div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="text-sm font-semibold text-gray-700 mb-2">What this means:</div>
+                        <div class="text-sm text-gray-600 space-y-2">
+                            <div class="flex items-start">
+                                <span class="mr-2">✓</span>
+                                <span>More time for strategic analysis</span>
+                            </div>
+                            <div class="flex items-start">
+                                <span class="mr-2">✓</span>
+                                <span>More innovation and improvement</span>
+                            </div>
+                            <div class="flex items-start">
+                                <span class="mr-2">✓</span>
+                                <span>More mentoring and leadership</span>
+                            </div>
+                            <div class="flex items-start">
+                                <span class="mr-2">✓</span>
+                                <span>More complex problem-solving</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DHS Pillar Impact -->
+                <div class="card">
+                    <h2 class="text-lg text-center mb-4">🎯 DHS Pillar Impact</h2>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between p-3 bg-green-50 rounded-lg">
+                            <div class="flex-1">
+                                <div class="text-sm font-medium" style="color: var(--color-fiscal);">Fiscal Sustainability</div>
+                                <div class="text-xs text-gray-600">Faster analysis & decisions</div>
+                            </div>
+                            <div class="text-lg font-bold" style="color: var(--color-fiscal);" id="fiscal-value">$0</div>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
+                            <div class="flex-1">
+                                <div class="text-sm font-medium" style="color: var(--color-workforce);">Workforce</div>
+                                <div class="text-xs text-gray-600">Empowerment & upskilling</div>
+                            </div>
+                            <div class="text-lg font-bold" style="color: var(--color-workforce);" id="workforce-value">$0</div>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-orange-50 rounded-lg">
+                            <div class="flex-1">
+                                <div class="text-sm font-medium" style="color: var(--color-patient);">Patient Experience</div>
+                                <div class="text-xs text-gray-600">Faster communications</div>
+                            </div>
+                            <div class="text-lg font-bold" style="color: var(--color-patient);" id="patient-value">$0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Financial Metrics -->
+                <div class="card">
+                    <h2 class="text-lg text-center mb-4">💰 Financial Impact</h2>
+                    
+                    <div class="space-y-4">
+                        <div class="text-center">
+                            <div class="text-sm text-gray-600 mb-1">Per Person (Monthly)</div>
+                            <div class="text-2xl font-bold" style="color: var(--color-primary);" id="monthly-per-person">$0</div>
+                        </div>
+                        
+                        <div class="text-center bg-gray-50 p-3 rounded-md">
+                            <div class="text-sm text-gray-600 mb-1">Per Person (Annual)</div>
+                            <div class="text-2xl font-bold" style="color: var(--color-dark);" id="annual-per-person">$0</div>
+                        </div>
+
+                        <div class="text-center bg-gradient-to-r from-blue-600 to-blue-700 text-white p-4 rounded-md">
+                            <div class="text-sm opacity-90 mb-1">Total Cohort (Annual)</div>
+                            <div class="text-3xl font-bold" id="cohort-value">$0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chart -->
+                <div class="card">
+                    <h3 class="text-lg font-semibold text-center mb-3">Breakdown by Use Case</h3>
+                    <div class="chart-container" style="height: 280px;">
+                        <canvas id="savingsBreakdownChart"></canvas>
+                    </div>
+                </div>
+            </aside>
+            
+        </div>
+    </main>
+
+    <script>
+        (function() {
+            
+            const useCaseData = [
+                { 
+                    id: 'reword', 
+                    label: 'Translate or Reword Text', 
+                    avgMinSaved: 10, 
+                    defaultTasks: { conservative: 5, realistic: 8, optimistic: 12 },
+                    color: 'rgba(0, 74, 173, 0.8)',
+                    workType: 'First Draft Creation',
+                    pillar: 'workforce',
+                    category: 'content',
+                    impact: 'Removes language barriers, empowers diverse staff'
+                },
+                { 
+                    id: 'excel', 
+                    label: 'Get Help with Excel or Data', 
+                    avgMinSaved: 17, 
+                    defaultTasks: { conservative: 4, realistic: 6, optimistic: 10 },
+                    color: 'rgba(0, 159, 253, 0.8)',
+                    workType: 'Data & Analysis',
+                    pillar: 'fiscal',
+                    category: 'analysis',
+                    impact: 'Accelerates data analysis and decision-making'
+                },
+                { 
+                    id: 'reports', 
+                    label: 'Create Reports or Documents', 
+                    avgMinSaved: 37, 
+                    defaultTasks: { conservative: 2, realistic: 4, optimistic: 6 },
+                    color: 'rgba(253, 187, 45, 0.8)',
+                    workType: 'First Draft Creation',
+                    pillar: 'all',
+                    category: 'content',
+                    impact: 'Eliminates blank page syndrome, shifts to review/strategy'
+                },
+                { 
+                    id: 'email', 
+                    label: 'Draft Professional Emails', 
+                    avgMinSaved: 11, 
+                    defaultTasks: { conservative: 3, realistic: 5, optimistic: 8 },
+                    color: 'rgba(42, 42, 114, 0.8)',
+                    workType: 'Communication',
+                    pillar: 'patient',
+                    category: 'content',
+                    impact: 'Faster, clearer communication with stakeholders'
+                },
+                { 
+                    id: 'summarize', 
+                    label: 'Summarize/Meeting Notes', 
+                    avgMinSaved: 12, 
+                    defaultTasks: { conservative: 2, realistic: 3, optimistic: 5 },
+                    color: 'rgba(0, 191, 191, 0.8)',
+                    workType: 'Summarization & Synthesis',
+                    pillar: 'workforce',
+                    category: 'analysis',
+                    impact: 'Knowledge democratization, removes expert bottlenecks'
+                },
+                { 
+                    id: 'howto', 
+                    label: 'Ask "How-To" or Troubleshooting', 
+                    avgMinSaved: 3, 
+                    defaultTasks: { conservative: 2, realistic: 3, optimistic: 5 },
+                    color: 'rgba(112, 128, 144, 0.8)',
+                    workType: 'Problem Solving',
+                    pillar: 'workforce',
+                    category: 'problem-solving',
+                    impact: 'Scales expertise, empowers self-service problem solving'
+                }
+            ];
+
+            let savingsChart;
+            let currentScenario = 'realistic';
+            const calculatorContainer = document.getElementById('calculator');
+            const hourlyCostEl = document.getElementById('hourlyCost');
+            const pilotSizeEl = document.getElementById('pilotSize');
+            const adoptionRateEl = document.getElementById('adoptionRate');
+            const adoptionValueEl = document.getElementById('adoptionValue');
+
+            function formatCurrency(value) {
+                const val = Number(value);
+                const sign = val < 0 ? '-' : '';
+                return sign + '$' + Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+            }
+
+            function createCalculatorCards() {
+                const categories = {
+                    content: { title: '📝 Content Creation', items: [] },
+                    analysis: { title: '📊 Data & Analysis', items: [] },
+                    'problem-solving': { title: '🔧 Problem Solving', items: [] }
+                };
+
+                useCaseData.forEach(useCase => {
+                    categories[useCase.category].items.push(useCase);
+                });
+
+                Object.values(categories).forEach(category => {
+                    if (category.items.length > 0) {
+                        const categoryHeader = document.createElement('div');
+                        categoryHeader.className = 'text-lg font-semibold text-gray-700 mt-4 mb-2';
+                        categoryHeader.textContent = category.title;
+                        calculatorContainer.appendChild(categoryHeader);
+
+                        category.items.forEach(useCase => {
+                            const card = document.createElement('div');
+                            card.className = 'card use-case-card';
+                            card.dataset.id = useCase.id;
+                            
+                            card.innerHTML = `
+                                <div class="flex items-start justify-between mb-3">
+                                    <div class="flex-1">
+                                        <h3 class="text-lg font-bold" style="color: var(--color-primary);">${useCase.label}</h3>
+                                        <div class="text-xs text-gray-600 mt-1">
+                                            <span class="inline-block bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-medium">${useCase.workType}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-sm text-gray-600 mb-4 italic">${useCase.impact}</div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                                    <div>
+                                        <label for="tasks-${useCase.id}" class="block text-sm font-medium text-gray-700">
+                                            Tasks per Month: <span id="tasks-value-${useCase.id}" class="font-bold">${useCase.defaultTasks.realistic}</span>
+                                        </label>
+                                        <input type="range" id="tasks-${useCase.id}" min="0" max="40" value="${useCase.defaultTasks.realistic}" class="w-full calc-input">
+                                    </div>
+                                    <div>
+                                        <label for="mins-${useCase.id}" class="block text-sm font-medium text-gray-700">Avg. Mins Saved</label>
+                                        <input type="number" id="mins-${useCase.id}" value="${useCase.avgMinSaved}" class="mt-1 calc-input focus:ring-blue-500 focus:border-blue-500 block w-full sm:text-sm border-gray-300 rounded-md">
+                                    </div>
+                                </div>
+                                <div class="bg-gray-50 text-right p-3 mt-4 rounded-md">
+                                    <span class="font-medium text-gray-600">Monthly Savings: </span>
+                                    <span class="font-bold text-lg" id="savings-${useCase.id}" style="color: var(--color-primary);">0.00 hrs</span>
+                                </div>
+                            `;
+                            calculatorContainer.appendChild(card);
+
+                            document.getElementById(`tasks-${useCase.id}`).addEventListener('input', (e) => {
+                                document.getElementById(`tasks-value-${useCase.id}`).textContent = e.target.value;
+                                calculateProductivity();
+                                setCustomScenario();
+                            });
+
+                            document.getElementById(`mins-${useCase.id}`).addEventListener('input', () => {
+                                calculateProductivity();
+                                setCustomScenario();
+                            });
+                        });
+                    }
+                });
+            }
+
+            function calculateProductivity() {
+                let totalMonthlyHoursSaved = 0;
+                const hourlyCost = parseFloat(hourlyCostEl.value) || 0;
+                const pilotSize = parseFloat(pilotSizeEl.value) || 1;
+                const adoptionRate = parseFloat(adoptionRateEl.value) / 100;
+                const chartData = [];
+                
+                let pillarImpact = {
+                    fiscal: 0,
+                    workforce: 0,
+                    patient: 0
+                };
+
+                document.querySelectorAll('.use-case-card').forEach(card => {
+                    const useCaseId = card.dataset.id;
+                    const useCase = useCaseData.find(uc => uc.id === useCaseId);
+                    const tasksPerMonth = parseFloat(document.getElementById(`tasks-${useCaseId}`).value) || 0;
+                    const avgMinSaved = parseFloat(document.getElementById(`mins-${useCaseId}`).value) || 0;
+                    
+                    const taskMonthlyHours = (tasksPerMonth * avgMinSaved) / 60;
+                    const taskMonthlyValue = taskMonthlyHours * hourlyCost;
+                    totalMonthlyHoursSaved += taskMonthlyHours;
+
+                    if (useCase.pillar === 'all') {
+                        pillarImpact.fiscal += taskMonthlyValue / 3;
+                        pillarImpact.workforce += taskMonthlyValue / 3;
+                        pillarImpact.patient += taskMonthlyValue / 3;
+                    } else {
+                        pillarImpact[useCase.pillar] += taskMonthlyValue;
+                    }
+
+                    document.getElementById(`savings-${useCaseId}`).textContent = `${taskMonthlyHours.toFixed(2)} hrs`;
+                    chartData.push(taskMonthlyHours);
+                });
+
+                const adjustedHours = totalMonthlyHoursSaved * adoptionRate;
+                updateSummary(adjustedHours, hourlyCost, pilotSize, adoptionRate, chartData, pillarImpact);
+            }
+
+            function updateSummary(totalHours, hourlyCost, pilotSize, adoptionRate, chartData, pillarImpact) {
+                const totalMonthlyValue = totalHours * hourlyCost;
+                const annualValue = totalMonthlyValue * 12;
+                const cohortAnnualValue = annualValue * pilotSize;
+
+                document.getElementById('reallocation-hours').textContent = totalHours.toFixed(1);
+                document.getElementById('monthly-per-person').textContent = formatCurrency(totalMonthlyValue);
+                document.getElementById('annual-per-person').textContent = formatCurrency(annualValue);
+                document.getElementById('cohort-value').textContent = formatCurrency(cohortAnnualValue);
+                
+                document.getElementById('fiscal-value').textContent = formatCurrency(pillarImpact.fiscal * adoptionRate);
+                document.getElementById('workforce-value').textContent = formatCurrency(pillarImpact.workforce * adoptionRate);
+                document.getElementById('patient-value').textContent = formatCurrency(pillarImpact.patient * adoptionRate);
+                
+                if (savingsChart) {
+                    savingsChart.data.datasets[0].data = chartData;
+                    savingsChart.update();
+                }
+            }
+            
+            function initializeChart() {
+                const ctx = document.getElementById('savingsBreakdownChart').getContext('2d');
+                const chartLabels = useCaseData.map(uc => {
+                    const label = uc.label;
+                    if (label.length > 16) {
+                        const words = label.split(' ');
+                        const lines = [];
+                        let currentLine = '';
+                        words.forEach(word => {
+                            if ((currentLine + word).length > 16) {
+                                lines.push(currentLine.trim());
+                                currentLine = word + ' ';
+                            } else {
+                                currentLine += word + ' ';
+                            }
+                        });
+                        lines.push(currentLine.trim());
+                        return lines;
+                    }
+                    return label;
+                }); 
+                
+                savingsChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: chartLabels,
+                        datasets: [{
+                            label: 'Hours Saved',
+                            data: [0, 0, 0, 0, 0, 0],
+                            backgroundColor: useCaseData.map(uc => uc.color),
+                            borderColor: '#ffffff',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'bottom',
+                                labels: {
+                                    boxWidth: 12,
+                                    font: {
+                                        size: 10
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.label || '';
+                                        if (Array.isArray(label)) {
+                                            label = label.join(' ');
+                                        }
+                                        return ` ${label}: ${context.raw.toFixed(1)} hrs`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            window.applyScenario = function(scenario) {
+                currentScenario = scenario;
+                
+                document.querySelectorAll('.scenario-btn').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                event.target.classList.add('active');
+
+                const scenarios = {
+                    conservative: { adoption: 60, multiplier: 0.7 },
+                    realistic: { adoption: 100, multiplier: 1.0 },
+                    optimistic: { adoption: 100, multiplier: 1.3 },
+                    custom: null
+                };
+
+                if (scenario !== 'custom' && scenarios[scenario]) {
+                    adoptionRateEl.value = scenarios[scenario].adoption;
+                    adoptionValueEl.textContent = scenarios[scenario].adoption + '%';
+                    
+                    useCaseData.forEach(useCase => {
+                        const baseValue = useCase.defaultTasks.realistic;
+                        const newValue = Math.round(baseValue * scenarios[scenario].multiplier);
+                        const tasksInput = document.getElementById(`tasks-${useCase.id}`);
+                        tasksInput.value = newValue;
+                        document.getElementById(`tasks-value-${useCase.id}`).textContent = newValue;
+                    });
+                    
+                    calculateProductivity();
+                }
+            };
+
+            function setCustomScenario() {
+                currentScenario = 'custom';
+                document.querySelectorAll('.scenario-btn').forEach(btn => {
+                    btn.classList.remove('active');
+                    if (btn.textContent.includes('Custom')) {
+                        btn.classList.add('active');
+                    }
+                });
+            }
+
+            window.exportData = function() {
+                const data = {
+                    config: {
+                        hourlyCost: hourlyCostEl.value,
+                        pilotSize: pilotSizeEl.value,
+                        adoptionRate: adoptionRateEl.value,
+                        scenario: currentScenario
+                    },
+                    useCases: {}
+                };
+
+                useCaseData.forEach(uc => {
+                    data.useCases[uc.id] = {
+                        label: uc.label,
+                        tasks: document.getElementById(`tasks-${uc.id}`).value,
+                        minsSaved: document.getElementById(`mins-${uc.id}`).value
+                    };
+                });
+
+                const dataStr = JSON.stringify(data, null, 2);
+                const dataBlob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(dataBlob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'copilot-roi-analysis.json';
+                link.click();
+            };
+
+            window.resetToDefaults = function() {
+                if (confirm('Reset all values to defaults?')) {
+                    hourlyCostEl.value = 60;
+                    pilotSizeEl.value = 76;
+                    adoptionRateEl.value = 100;
+                    adoptionValueEl.textContent = '100%';
+                    applyScenario('realistic');
+                }
+            };
+
+            adoptionRateEl.addEventListener('input', (e) => {
+                adoptionValueEl.textContent = e.target.value + '%';
+                calculateProductivity();
+                setCustomScenario();
+            });
+
+            hourlyCostEl.addEventListener('input', calculateProductivity);
+            pilotSizeEl.addEventListener('input', calculateProductivity);
+            
+            createCalculatorCards();
+            initializeChart();
+            calculateProductivity();
+
+        })();
+    </script>
+
+</body>
+</html>
